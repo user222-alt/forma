@@ -1,5 +1,5 @@
 // Forma offline cache. Bump VERSION whenever you upload new files so phones pick up the update.
-const VERSION = 'forma-v4';
+const VERSION = 'forma-v6';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'zxing.min.js', 'data/exercises.json', 'data/foods.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {

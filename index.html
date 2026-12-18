@@ -104,6 +104,7 @@ svg.ch{width:100%;height:auto;display:block}
 .badge{width:54px;height:60px;flex:none}.rk{display:flex;gap:14px;align-items:center}
 .exim{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.exim img{width:100%;border-radius:12px;background:#fff;aspect-ratio:4/3;object-fit:cover}
 .cmp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.pug{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:8px;text-align:center}.pud{border:0;border-radius:8px;min-height:32px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}.pud:disabled{cursor:default;opacity:.45}
 .hero{background:var(--acc);color:#fff;border:0}.hero .mute{color:rgba(255,255,255,.8)}.hero .btn{background:#fff;color:#111;border-color:#fff}
 </style>
 <div id="ovl" class="ovl" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -496,9 +497,49 @@ function streaksCard(){const w=workoutStreak(),f=foodStreak(),h=waterStreak();
   ${row(w.cur>0,w.cur+'-week workout streak',w.now>=w.g?'Weekly goal hit — see you next week.':`This week: ${w.now} of ${w.g} workouts. ${w.cur?'Hit '+w.g+' by Sunday to keep it going.':'Hit '+w.g+' by Sunday to start a streak.'}`,'best '+w.best)}
   <div class="week" style="margin:10px 0 4px">${[...Array(7)].map((_,i)=>{const d=addDays(weekStart(today()),i);const n=workouts().filter(x=>ymd(new Date(x.start))===d).length;return`<div class="${n?'on':''} ${d===today()?'td':''}">${pd(d).toLocaleDateString('en-GB',{weekday:'narrow'})}</div>`}).join('')}</div>
   ${row(f.cur>0,f.cur+'-day food logging streak',f.done?'Logged today.':f.cur?'Log something today to keep it going.':'Log a meal to start a streak.','best '+f.best)}
+  ${(()=>{const u=puStreak(),t=today(),n=puCount(t),g=puTarget(t);return row(u.cur>0,u.cur+'-day push-up streak',n>=g?'Today’s '+g+' done.':`${n} of ${g} today — finish them to keep it going.`,'best '+u.best)})()}
   ${row(h.cur>0,h.cur+'-day water streak',h.done?(tgt().water?'Aim reached today.':'Logged today.'):tgt().water?`Reach your ${tgt().water} ml aim to keep it going.`:'Log some water today to keep it going.','best '+h.best)}
   <p class="tiny mute" style="margin:10px 0 0">Workout streaks count weeks, not days, so rest days never break them.</p></div>`}
 function goalPicker(){return`${mh('Weekly workout goal')}<p class="small mute" style="margin-top:-6px">How many workouts a week counts as a win? Pick something you can keep up — rest and recovery are part of training.</p><div class="chips">${[1,2,3,4,5,6].map(n=>`<button class="chip ${weekGoal()===n?'on':''}" data-a="weekGoal" data-x="${n}">${n} a week</button>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn pri" data-a="closeM">Done</button></div>`}
+
+/* ================= PUSH-UP CHALLENGE ================= */
+const PU=()=>{const c={base:35,step:10,start:today(),...(P()?.pushup||{})};if(c.start.length===7)c.start+='-01';return c};
+function puTarget(d){const c=PU();const[y,m]=d.slice(0,7).split('-').map(Number);const[sy,sm]=c.start.split('-').map(Number);return c.base+Math.max(0,(y-sy)*12+(m-sm))*c.step}
+const puCount=d=>(day(d).pushups||[]).reduce((a,b)=>a+(+b.n||0),0);
+const puActive=d=>d>=PU().start;
+const puStreak=()=>dayStreak(d=>puActive(d)&&puCount(d)>=puTarget(d));
+const monName=d=>pd(d).toLocaleDateString('en-GB',{month:'long'});
+function puAdd(n,d=today()){const o=day(d);o.pushups=o.pushups||[];o.pushups.push({n,t:Date.now()});saveDay(o)}
+function pushupCard(){const t=today(),n=puCount(t),g=puTarget(t),st=puStreak(),c=PU();
+  const ms=t.slice(0,8)+'01',dim=new Date(pd(ms).getFullYear(),pd(ms).getMonth()+1,0).getDate(),off=(pd(ms).getDay()+6)%7;
+  const nm=addDays(ms,dim);let done=0,past=0;
+  const cells=[...Array(off)].map(()=>'<span></span>').join('')+[...Array(dim)].map((_,i)=>{const d=addDays(ms,i),v=puCount(d),tg=puTarget(d),fut=d>t,act=puActive(d);if(!fut&&act){past++;if(v>=tg)done++}
+    const bg=fut||!act?'transparent':v>=tg?'var(--acc)':v>0?'color-mix(in srgb,var(--acc) 35%,transparent)':'var(--card2)';
+    return`<button class="pud" data-a="puDay" data-x="${d}" ${fut?'disabled':''} style="background:${bg};${d===t?'outline:1.5px solid var(--ink)':''};color:${v>=tg&&!fut&&act?'#fff':'var(--mute)'};${!act&&!fut?'opacity:.45':''}" title="${fmtD(d)}: ${v} of ${tg}">${i+1}</button>`}).join('');
+  return`<div class="card"><div class="ch"><h2>Push-up challenge</h2><button class="btn sm ghost" data-a="puSettings">Edit</button></div>
+  <div class="row sp" style="align-items:flex-end"><div><span class="big">${n}</span><span class="mute" style="font-size:18px"> / ${g} today</span></div><span class="tag ${n>=g?'ok':''}">${n>=g?'Done today':(g-n)+' to go'}</span></div>
+  <div class="bar" style="margin:10px 0 12px"><i style="width:${Math.min(100,n/g*100)}%"></i></div>
+  <div class="row">${[1,5,10,20].map(v=>`<button class="btn sm" data-a="pu" data-x="${v}">+${v}</button>`).join('')}<button class="btn sm ghost" data-a="puCustom">Other</button>${n?`<button class="btn sm ghost" data-a="puUndo">Undo</button>`:''}</div>
+  <div style="margin-top:14px"><div class="row sp small"><b>${monName(t)}: ${g} a day</b><span class="mute">${done} of ${past} days hit</span></div><div class="pug">${['M','T','W','T','F','S','S'].map(x=>`<span class="tiny mute">${x}</span>`).join('')}${cells}</div></div>
+  <p class="tiny mute" style="margin:10px 0 0">${st.cur}-day streak · best ${st.best}. From 1 ${monName(nm)}: ${puTarget(nm)} a day${c.step?' (+'+c.step+' each month)':''}. Tap a day to fix its total. Split it into sets across the day if you like.</p></div>`}
+function puSettingsView(){const c=PU();return`${mh('Push-up challenge')}<div class="col"><div class="fg"><label class="f"><span>Push-ups a day in the first month</span><input id="pu-base" inputmode="numeric" value="${c.base}"></label><label class="f"><span>Add this many each new month</span><input id="pu-step" inputmode="numeric" value="${c.step}"></label><label class="f"><span>Start date</span><input id="pu-start" type="date" max="${today()}" value="${c.start}"></label></div>
+  <p class="small mute" style="margin:0">With these settings: ${esc(monName(c.start))} ${c.base} a day, then ${c.base+c.step}, ${c.base+2*c.step}, ${c.base+3*c.step}… If your arms, wrists or shoulders hurt, keep the number the same for a month — that’s still progress.</p>
+  <div id="pu-err" class="note warn hide"></div><div class="row" style="justify-content:flex-end"><button class="btn" data-a="closeM">Cancel</button><button class="btn pri" data-a="puSave">Save</button></div></div>`}
+
+/* ================= WEIGHT ================= */
+function weightCard(){const ms=all('meas').filter(m=>m.weight!=null).sort((a,b)=>a.date.localeCompare(b.date));const last=ms.at(-1),first=ms[0],t=today();
+  const ago=last?Math.round((pd(t)-pd(last.date))/864e5):null;const todayM=ms.find(m=>m.date===t);
+  const since=addDays(t,-90),pts=ms.filter(m=>m.date>=since).map(m=>({x:pd(m.date).toLocaleDateString('en-GB',{day:'numeric',month:'short'}),y:wOut(m.weight)}));
+  const ch=first&&last&&first!==last?r1(wOut(last.weight)-wOut(first.weight)):null;
+  const wk=ms.filter(m=>m.date>addDays(t,-7)),pw=ms.filter(m=>m.date>addDays(t,-14)&&m.date<=addDays(t,-7));const avg=a=>a.reduce((x,m)=>x+m.weight,0)/a.length;
+  const wkCh=wk.length&&pw.length?r1(wOut(avg(wk))-wOut(avg(pw))):null;
+  return`<div class="card"><div class="ch"><h2>Weight</h2><a class="btn sm ghost" href="#progress" data-a="ptabGo" data-x="body">All measurements</a></div>
+  ${last?`<div class="row sp" style="align-items:flex-end"><div><span class="big">${wOut(last.weight)}</span><span class="mute" style="font-size:18px"> ${wU()}</span></div><span class="small mute">${ago===0?'logged today':ago===1?'logged yesterday':'logged '+ago+' days ago'}</span></div>
+  <div class="chips" style="margin:10px 0">${ch!=null?`<span class="tag">${ch>0?'+':''}${ch} ${wU()} since ${fmtD(first.date)}</span>`:''}${wkCh!=null?`<span class="tag">7-day average ${wkCh>0?'+':''}${wkCh} ${wU()} vs the week before</span>`:''}</div>${lineChart(pts,{h:150,unit:' '+wU()})}`:`<p class="small mute" style="margin:0 0 10px">Log your weight every few days to see your progress on a chart.</p>`}
+  <form id="wtf" class="row" style="margin-top:12px;flex-wrap:nowrap"><input id="wt-in" inputmode="decimal" placeholder="${todayM?'Update today ('+wOut(todayM.weight)+')':'Today’s weight'}" aria-label="Weight in ${wU()}" style="flex:1"><span class="mute">${wU()}</span><button class="btn pri" type="submit">${todayM?'Update':'Log'}</button></form>
+  <p class="tiny mute" style="margin:8px 0 0">Weigh at the same time each day (e.g. in the morning) for fair comparisons. Day-to-day changes of 1–2 ${wU()} are normal — water and food — so watch the trend, not single days.</p></div>`}
+function logWeight(){const raw=$('#wt-in').value.trim();const v=wIn(raw);if(!raw||v==null||v<25||v>350){toast('Enter a weight between '+(lb()?'55 and 770 lb':'25 and 350 kg'));return}
+  const t=today(),m=all('meas').find(x=>x.date===t);if(m){m.weight=v;put(m.id,m)}else put(uid('ms'),{kind:'meas',date:t,weight:v});render();toast('Weight logged')}
 
 /* ================= HOME ================= */
 function scheduledToday(){const wd=new Date().getDay();return all('routine').filter(r=>(r.days||[]).includes(wd))}
@@ -508,6 +549,7 @@ function reminders(){
   if(r.workout!==false){scheduledToday().forEach(rt=>{if(!workouts().some(w=>w.routine===rt.id&&ymd(new Date(w.start))===today()))out.push(`“${rt.name}” is scheduled for today.`)})}
   if(r.meals!==false&&h>=11&&!d.entries.length)out.push('Nothing logged in your food diary yet today.');
   if(r.water!==false&&h>=12&&!waterTot(today()))out.push('No water logged yet today.');
+  if(r.weight!==false&&P().cards?.weight!==false){const lw=all('meas').filter(m=>m.weight!=null).sort((a,b)=>b.date.localeCompare(a.date))[0];if(lw&&Math.round((pd(today())-pd(lw.date))/864e5)>=7)out.push('It’s been a week since you logged your weight.')}
   if(r.consistency!==false){const last=workouts()[0];if(last&&Date.now()-last.start>5*864e5)out.push('It’s been '+Math.floor((Date.now()-last.start)/864e5)+' days since your last workout.')}
   return out;
 }
@@ -520,7 +562,7 @@ function recommend(n=4){
   const out=[];for(const m of order){const c=exAll().filter(e=>e.muscle===m&&eq.includes(e.equip)&&lv.includes(e.level)&&(e.cat||'strength')!=='stretching').sort((a,b)=>(done.has(b.id)-done.has(a.id)));if(c[0])out.push({ex:c[0],m,sets:cnt[m]});if(out.length>=n)break}
   return out;
 }
-const CARDS=[['streaks','Streaks'],['ranks','Muscle ranks'],['today','Today’s training'],['nutrition','Nutrition today'],['water','Water'],['week','This week'],['recent','Recent workouts'],['prs','Recent achievements'],['habits','Sleep and activity'],['recs','Suggested exercises']];
+const CARDS=[['pushups','Push-up challenge'],['weight','Weight'],['streaks','Streaks'],['ranks','Muscle ranks'],['today','Today’s training'],['nutrition','Nutrition today'],['water','Water'],['week','This week'],['recent','Recent workouts'],['prs','Recent achievements'],['habits','Sleep and activity'],['recs','Suggested exercises']];
 function pHome(){
   const p=P(),c=p.cards||{},show=k=>c[k]!==false,h=new Date().getHours();
   const greet=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
@@ -528,6 +570,8 @@ function pHome(){
   const ws=weekStart(today());const wdays=[...Array(7)].map((_,i)=>addDays(ws,i));const wset=new Set(workouts().map(w=>ymd(new Date(w.start))));
   const cards=[];
   if(show('today'))cards.push(`<div class="card hero"><div class="mute small">${act?'Workout in progress':sch.length?(sch[0]._next?'Up next in '+esc(sch[0].group):'Scheduled today'):'No workout scheduled'}</div><h2 style="font-size:26px;margin:8px 0 6px">${act?esc(act.name):sch.length?esc(sch.map(s=>s.name).join(' · ')):'Rest day'}</h2><p class="mute small" style="margin:0 0 14px">${act?'Started '+fmtDur(Date.now()-act.start)+' ago':sch.length?sch[0].exercises.length+' exercises':'Recovery counts too. Train if you feel like it.'}</p><div class="row">${act?`<a class="btn" href="#workouts">Continue workout</a>`:sch.length?`<button class="btn" data-a="startRoutine" data-x="${sch[0].id}">Start ${esc(sch[0].name)}</button><button class="btn ghost" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)" data-a="startEmpty">Quick start</button>`:`<button class="btn" data-a="startEmpty">Quick-start workout</button>`}</div></div>`);
+  if(show('pushups'))cards.push(pushupCard());
+  if(show('weight'))cards.push(weightCard());
   if(show('streaks'))cards.push(streaksCard());
   if(show('nutrition'))cards.push(`<div class="card"><div class="ch"><h2>Nutrition today</h2><button class="btn sm pri" data-a="addFood" data-x="${MEALS[h<11?0:h<15?1:h<20?2:3]}">${I('plus')} Add food</button></div><div class="row" style="gap:18px;flex-wrap:nowrap">${ring(tot.kcal,t.kcal,t.kcal?'of '+Math.round(t.kcal)+' kcal':'kcal')}<div class="col" style="flex:1;gap:10px">${mbar('Protein',tot.p,t.p,'var(--p)')}${mbar('Carbs',tot.c,t.c,'var(--c)')}${mbar('Fat',tot.f,t.f,'var(--f)')}${mbar('Fibre',tot.fib,t.fib,'var(--ok)')}</div></div>${!t.kcal?`<p class="tiny mute" style="margin:12px 0 0">No targets set. Add your own in Nutrition → Goals.</p>`:''}</div>`);
   if(show('water'))cards.push(waterCard(today()));
@@ -774,20 +818,20 @@ function ranksView(){const g=ranks(),ov=overall(g),n=Object.keys(g).length;
   <div class="grid">${RGROUPS.map(m=>rankCard(m,g)).join('')}</div>
   <p class="tiny mute" style="margin-top:14px">Ranked lifts use your best set: weight lifts are converted to an estimated 1-rep max (Epley); bodyweight lifts use most reps in one set without added weight. Dumbbell weights are per dumbbell. Under-18s are compared against adult averages too, so a lower rank is normal while you’re still growing.</p>`}
 function firstVal(exId,type){const h=exHistory(exId);if(!h.length)return null;const pick=(e)=>type==='c'?Math.max(...e.sets.map(s=>s.km||0)):type==='t'?Math.max(...e.sets.map(s=>s.s||0)):type==='b'?Math.max(...e.sets.map(s=>s.r||0)):Math.max(...e.sets.map(s=>e1any(s.w,s.r)||s.w||0));const first=pick(h[h.length-1].e);const best=Math.max(...h.map(x=>pick(x.e)));return{first,best,n:h.length,since:h[h.length-1].w.start}}
-function journeyView(){const ws=workouts().slice().reverse();const ms=all('meas').sort((a,b)=>a.date.localeCompare(b.date));const days=all('day').filter(d=>d.entries.length).map(d=>d.date).sort();
-  const starts=[ws[0]&&ymd(new Date(ws[0].start)),ms[0]?.date,days[0],P().created&&ymd(new Date(P().created))].filter(Boolean).sort();const st=starts[0];
+function journeyView(){const ws=workouts().slice().reverse();const ms=all('meas').sort((a,b)=>a.date.localeCompare(b.date));const days=all('day').filter(d=>d.entries.length).map(d=>d.date).sort();const pud=all('day').filter(d=>(d.pushups||[]).length).map(d=>d.date).sort();const puTot=all('day').reduce((a,d)=>a+(d.pushups||[]).reduce((x,y)=>x+(+y.n||0),0),0);
+  const starts=[ws[0]&&ymd(new Date(ws[0].start)),ms[0]?.date,days[0],pud[0],P().created&&ymd(new Date(P().created))].filter(Boolean).sort();const st=starts[0];
   if(!st)return`<div class="card empty">Your journey starts with your first workout or food log. Come back here to see how far you’ve come.</div>`;
   const nd=Math.round((pd(today())-pd(st))/864e5);const tot=ws.reduce((a,w)=>{const x=wStats(w);a.s+=x.sets;a.v+=x.vol;a.r+=x.reps;return a},{s:0,v:0,r:0});const prs=ws.reduce((a,w)=>a+(w.prs||[]).length,0);
   const cnt={};ws.forEach(w=>w.exercises.forEach(e=>cnt[e.exId]=(cnt[e.exId]||0)+1));
   const lifts=Object.entries(cnt).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([id])=>{const x=exById(id);if(!x)return null;const v=firstVal(id,x.type);return v&&v.first>0?{x,...v}:null}).filter(Boolean);
   const fmt=(x,v)=>x.type==='c'?r1(v)+' km':x.type==='t'?Math.round(v)+' s':x.type==='b'?Math.round(v)+' reps':wOut(v)+' '+wU();
   const g0=ws.length?ranks(ws[0].start+14*864e5):{},g1=ranks();
-  const miles=[];[1,10,25,50,100,150,200,300,500].forEach(n=>{if(ws[n-1])miles.push([ws[n-1].start,n===1?'First workout logged':n+' workouts completed'])});const fp=ws.find(w=>(w.prs||[]).length);if(fp)miles.push([fp.start,'First personal record: '+fp.prs[0].name]);if(days[0])miles.push([pd(days[0]).getTime(),'First day of food logged']);miles.sort((a,b)=>a[0]-b[0]);
-  return`<div class="card hero" style="margin-bottom:16px"><div class="mute small">Since ${fmtD(st)}</div><div class="big" style="margin:6px 0 12px">${nd<1?'Day 1 — and you’ve started':nd+' days of progress'}</div><div class="stat"><div><b>${ws.length}</b><span class="mute">workouts</span></div><div><b>${tot.s.toLocaleString('en-GB')}</b><span class="mute">sets</span></div><div><b>${tot.r.toLocaleString('en-GB')}</b><span class="mute">reps</span></div><div><b>${Math.round(wOut(tot.v)).toLocaleString('en-GB')}</b><span class="mute">${wU()} lifted</span></div><div><b>${prs}</b><span class="mute">records</span></div><div><b>${days.length}</b><span class="mute">days of food logged</span></div></div></div>
+  const miles=[];[1,10,25,50,100,150,200,300,500].forEach(n=>{if(ws[n-1])miles.push([ws[n-1].start,n===1?'First workout logged':n+' workouts completed'])});const fp=ws.find(w=>(w.prs||[]).length);if(fp)miles.push([fp.start,'First personal record: '+fp.prs[0].name]);if(days[0])miles.push([pd(days[0]).getTime(),'First day of food logged']);if(pud[0])miles.push([pd(pud[0]).getTime(),'Push-up challenge started']);[1000,5000,10000,25000,50000].forEach(m=>{let run=0;for(const d of pud){run+=puCount(d);if(run>=m){miles.push([pd(d).getTime(),m.toLocaleString('en-GB')+' push-ups done']);break}}});miles.sort((a,b)=>a[0]-b[0]);
+  return`<div class="card hero" style="margin-bottom:16px"><div class="mute small">Since ${fmtD(st)}</div><div class="big" style="margin:6px 0 12px">${nd<1?'Day 1 — and you’ve started':nd+' days of progress'}</div><div class="stat"><div><b>${ws.length}</b><span class="mute">workouts</span></div><div><b>${tot.s.toLocaleString('en-GB')}</b><span class="mute">sets</span></div><div><b>${tot.r.toLocaleString('en-GB')}</b><span class="mute">reps</span></div><div><b>${Math.round(wOut(tot.v)).toLocaleString('en-GB')}</b><span class="mute">${wU()} lifted</span></div><div><b>${prs}</b><span class="mute">records</span></div><div><b>${puTot.toLocaleString('en-GB')}</b><span class="mute">push-ups</span></div><div><b>${days.length}</b><span class="mute">days of food logged</span></div></div></div>
   <div class="grid"><div class="card"><h2>Strength: first session vs best</h2>${lifts.length?`<div class="col" style="gap:12px">${lifts.map(l=>{const pc=(l.best/l.first-1)*100;return`<div><div class="row sp small"><b>${esc(l.x.name)}</b><span class="tag ${pc>0?'a':''}">${pc>0?'+':''}${Math.round(pc)}%</span></div><div class="cmp tiny mute" style="margin-top:6px"><div class="bar"><i style="width:${l.first/l.best*100}%;background:var(--mute)"></i></div><span>then ${fmt(l.x,l.first)}</span><div class="bar"><i style="width:100%"></i></div><span>now ${fmt(l.x,l.best)}</span></div></div>`}).join('')}</div><p class="tiny mute">Weights shown as estimated 1-rep max.</p>`:'<div class="empty small">Do an exercise in at least two sessions to compare.</div>'}</div>
   <div class="card"><h2>Ranks: first 2 weeks vs now</h2>${Object.keys(g1).length?`<div class="list">${RGROUPS.filter(m=>g1[m]).map(m=>`<div class="row sp"><span style="text-transform:capitalize">${gname(m)}</span><span class="small">${g0[m]?rankOf(g0[m].sc).name:'Unranked'} → <b style="color:${TIERS[rankOf(g1[m].sc).t][1]}">${rankOf(g1[m].sc).name}</b></span></div>`).join('')}</div>`:'<div class="empty small">Log a ranked lift to start ranking up.</div>'}</div>
   <div class="card"><h2>Body: first vs latest</h2>${ms.length>1?`<div class="list">${MF.map(([k,l,t])=>{const a=ms.find(m=>m[k]!=null),b=[...ms].reverse().find(m=>m[k]!=null);if(!a||a===b)return'';const cv=v=>t==='w'?wOut(v):lOut(v),u=t==='w'?wU():lU(),d=r1(cv(b[k])-cv(a[k]));return`<div class="row sp small"><span>${l}</span><span>${cv(a[k])} → <b>${cv(b[k])}</b> ${u} <span class="mute">(${d>=0?'+':''}${d})</span></span></div>`}).join('')}</div>`:'<div class="empty small">Add measurements on two different dates to compare.</div>'}</div>
-  <div class="card"><h2>Best streaks</h2>${(()=>{const w=workoutStreak(),f=foodStreak(),h=waterStreak();return`<div class="list">${[[w,'week workout streak (goal '+w.g+'/week)'],[f,'day food logging streak'],[h,'day water streak']].map(([x,l])=>`<div class="row sp small"><span>${FLAME(x.best>0,18)} ${x.best}-${l}</span><span class="mute">now ${x.cur}</span></div>`).join('')}</div>`})()}</div>
+  <div class="card"><h2>Best streaks</h2>${(()=>{const w=workoutStreak(),f=foodStreak(),h=waterStreak();return`<div class="list">${[[w,'week workout streak (goal '+w.g+'/week)'],[puStreak(),'day push-up streak'],[f,'day food logging streak'],[h,'day water streak']].map(([x,l])=>`<div class="row sp small"><span>${FLAME(x.best>0,18)} ${x.best}-${l}</span><span class="mute">now ${x.cur}</span></div>`).join('')}</div>`})()}</div>
   <div class="card"><h2>Milestones</h2>${miles.length?`<div class="list">${miles.map(([t,l])=>`<div class="row sp small"><span>${I('star').replace('<svg','<svg style="width:16px;color:var(--acc);vertical-align:-2px"')} ${esc(l)}</span><span class="mute">${fmtDT(t)}</span></div>`).join('')}</div>`:'<div class="empty small">Milestones appear as you train.</div>'}</div></div>`}
 
 /* ================= PROGRESS ================= */
@@ -829,7 +873,7 @@ function pProfile(){const p=P(),c=p.cards||{},r=p.reminders||{};
   return`<div class="top"><div><h1>Profile and settings</h1><div class="sub">${esc(p.name)}${age()!=null?' · '+age()+' years':''}</div></div></div>
   <div class="col" style="gap:16px"><div class="card"><h2>Your details</h2>${profileForm(p)}<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn pri" data-a="saveProfile">Save profile</button></div></div>
   <div class="grid"><div class="card"><h2>Dashboard</h2><p class="small mute" style="margin-top:-6px">Choose the cards on your Home screen.</p><div class="col" style="gap:8px">${CARDS.map(([k,l])=>`<label class="row"><input type="checkbox" data-card="${k}" ${c[k]!==false?'checked':''} style="width:22px;min-height:22px"> ${l}</label>`).join('')}</div></div>
-  <div class="card"><h2>Reminders</h2><p class="small mute" style="margin-top:-6px">Shown on your Home screen when you open Forma. Phone push notifications aren’t possible from inside this page.</p><div class="col" style="gap:8px">${[['workout','Scheduled workouts'],['consistency','Gaps between workouts'],['meals','Meal logging'],['water','Water tracking']].map(([k,l])=>`<label class="row"><input type="checkbox" data-rem="${k}" ${r[k]!==false?'checked':''} style="width:22px;min-height:22px"> ${l}</label>`).join('')}</div></div>
+  <div class="card"><h2>Reminders</h2><p class="small mute" style="margin-top:-6px">Shown on your Home screen when you open Forma. Phone push notifications aren’t possible from inside this page.</p><div class="col" style="gap:8px">${[['workout','Scheduled workouts'],['consistency','Gaps between workouts'],['meals','Meal logging'],['water','Water tracking'],['weight','Weekly weigh-in']].map(([k,l])=>`<label class="row"><input type="checkbox" data-rem="${k}" ${r[k]!==false?'checked':''} style="width:22px;min-height:22px"> ${l}</label>`).join('')}</div></div>
   <div class="card"><h2>Appearance</h2><div class="chips">${[['dark','Dark'],['light','Light'],['system','Match device']].map(([k,l])=>`<button class="chip ${(p.theme||'dark')===k?'on':''}" data-a="theme" data-x="${k}">${l}</button>`).join('')}</div><h2 style="margin-top:18px">Rest timer</h2><div class="chips">${[60,90,120,150,180,240].map(s=>`<button class="chip ${(p.rest||90)===s?'on':''}" data-a="restDefault" data-x="${s}">${s} s</button>`).join('')}</div></div>
   <div class="card"><h2>Your data</h2><p class="small mute">${S.mode==='cloud'?'Stored privately against your Claude account; only you can read it.':NATIVE?'Stored on this phone only. Deleting the app deletes it, so copy a backup now and then.':'Stored on this device only, inside the app. Deleting the Home Screen icon or clearing website data erases it, so copy a backup now and then.'}</p><div class="row"><button class="btn" data-a="exportData">Back up (copy data)</button><button class="btn" data-a="importData">Restore from backup</button><button class="btn dan" data-a="resetData">Delete all data</button></div></div>
   <div class="card"><h2>Install on your phone</h2><p class="small mute">iPhone: open this site in Safari, tap Share, then “Add to Home Screen”. Android: Chrome menu, then “Install app”. The installed app keeps its own data, separate from the browser.</p></div>
@@ -912,7 +956,7 @@ function stopScan(){if(SCAN){try{SCAN.reset()}catch(e){}SCAN=null}}
 const A={
  closeM,confirmYes(){const f=D.confirm;D.confirm=null;MS.pop();f&&f();drawM()},
  chip(_,b){b.classList.toggle('on')},
- saveProfile(x){const v=readProfileForm();if(!v)return;const old=P()||{};const p={...old,...v,kind:'profile'};if(!p.created)p.created=Date.now();if(!old.targets)p.targets={};put('profile',p);toast(x.x==='new'?'Welcome to Forma':'Profile saved');if(x.x==='new')location.hash='home';render()},
+ saveProfile(x){const v=readProfileForm();if(!v)return;const old=P()||{};const p={...old,...v,kind:'profile'};if(!p.created)p.created=Date.now();if(!p.pushup)p.pushup={base:35,step:10,start:today()};if(!old.targets)p.targets={};put('profile',p);toast(x.x==='new'?'Welcome to Forma':'Profile saved');if(x.x==='new')location.hash='home';render()},
  coach(){openM(coachView);setTimeout(()=>$('#chatq')?.focus(),50)},askQ(x){ask(x.x)},clearChat(){U.chat=[];drawM()},
  goW(){location.hash='workouts'},
  wtab(x){U.wtab=x.x;if(location.hash!=='#workouts')location.hash='workouts';else render()},ntab(x){U.ntab=x.x;render()},ptab(x){U.ptab=x.x;render()},ptabGo(x){U.ptab=x.x;if(location.hash!=='#progress')location.hash='progress';else render()},
@@ -955,7 +999,15 @@ const A={
  addTemplate(x){const t=TEMPL[x.x],now=Date.now();t.w.forEach(([n,list],i)=>{put(uid('r'),{kind:'routine',name:n,group:x.x,order:now+i,days:[],exercises:list.map(it=>{const[nm,sr]=it.split('@');const e=exByName(nm);if(!e)return null;const[st,rp]=(sr||'').split('x');return{exId:e.id,sets:+st||3,reps:rp||(e.muscle==='core'?'30-60 s':'8-12')}}).filter(Boolean)})});U.wtab='routines';closeAllM();render();toast(x.x+' added — tap Edit to schedule days')},
  templates(){openM(()=>`${mh('Programme templates')}<p class="small mute" style="margin-top:-6px">Proven plans to start from. Each adds its workouts to your routines, and you can edit anything after.</p><div class="col" style="gap:10px">${Object.entries(TEMPL).map(([k,t])=>`<div class="card" style="padding:14px"><div class="row sp"><div><b>${esc(k)}</b><br><span class="tiny mute">${esc(t.d)} · ${t.w.length} workout${t.w.length>1?'s':''}: ${t.w.map(w=>esc(w[0])).join(', ')}</span></div><button class="btn sm pri" data-a="addTemplate" data-x="${esc(k)}">Add</button></div></div>`).join('')}</div>`)},
  dupRoutine(x){const r=clone(get(x.x));delete r.id;r.name=r.name+' (copy)';r.days=[];r.order=Date.now();put(uid('r'),r);render();toast('Routine duplicated')},
- weekGoal(x){const p=P();p.weekGoal=+x.x;put('profile',p);render();drawM()},goalPick(){openM(goalPicker)},rankMuscle(x){const m=x.x;openM(()=>`${mh('<span style="text-transform:capitalize">'+esc(gname(m))+'</span> rank')}${rankCard(m,ranks())}<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-a="closeM">Close</button></div>`)},
+ weekGoal(x){const p=P();p.weekGoal=+x.x;put('profile',p);render();drawM()},goalPick(){openM(goalPicker)},
+ pu(x){const before=puCount(today())>=puTarget(today());puAdd(+x.x);render();if(!before&&puCount(today())>=puTarget(today()))toast('Push-ups done for today — '+puStreak().cur+'-day streak!')},
+ puUndo(){const o=day(today());(o.pushups||[]).pop();saveDay(o);render()},
+ puCustom(){openM(()=>`${mh('Add push-ups')}<label class="f"><span>How many?</span><input id="puc" inputmode="numeric" autocomplete="off"></label><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-a="closeM">Cancel</button><button class="btn pri" data-a="puCustomGo">Add</button></div>`);setTimeout(()=>$('#puc')?.focus(),50)},
+ puCustomGo(){const v=parseInt($('#puc').value);if(!(v>0&&v<=1000)){toast('Enter 1–1000');return}closeM();A.pu({x:v})},
+ puDay(x){const d=x.x;openM(()=>`${mh('Push-ups on '+esc(fmtD(d)))}<label class="f"><span>Total for the day (target ${puTarget(d)})</span><input id="pud-n" inputmode="numeric" value="${puCount(d)}"></label><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-a="closeM">Cancel</button><button class="btn pri" data-a="puDayGo" data-x="${d}">Save</button></div>`)},
+ puDayGo(x){const v=parseInt($('#pud-n').value);if(!(v>=0&&v<=3000)){toast('Enter 0–3000');return}const o=day(x.x);o.pushups=v?[{n:v,t:Date.now()}]:[];saveDay(o);closeM();render()},
+ puSettings(){openM(puSettingsView)},
+ puSave(){const b=parseInt($('#pu-base').value),st=parseInt($('#pu-step').value),sm=$('#pu-start').value,e=$('#pu-err');if(!(b>=1&&b<=500)||!(st>=0&&st<=100)||!/^\d{4}-\d{2}-\d{2}$/.test(sm)||sm>today()){e.textContent='Use 1–500 for the daily number, 0–100 for the monthly increase, and pick a start date that isn’t in the future.';e.classList.remove('hide');return}const p=P();p.pushup={base:b,step:st,start:sm};put('profile',p);closeM();render();toast('Challenge saved')},rankMuscle(x){const m=x.x;openM(()=>`${mh('<span style="text-transform:capitalize">'+esc(gname(m))+'</span> rank')}${rankCard(m,ranks())}<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-a="closeM">Close</button></div>`)},
  // nutrition
  dayNav(x){U.date=+x.x===0?today():addDays(U.date,+x.x);render()},
  addFood(x){D.meal=x.x||'Snacks';D.fq='';D.ft='all';D.forRecipe=false;D.date=U.route==='nutrition'?U.date:today();openM(foodSearch);setTimeout(()=>$('#fq')?.focus(),50)},
@@ -1013,7 +1065,7 @@ const A={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(!f)return;if(b.tagName==='A'&&b.dataset.a!=='wtab')return;e.preventDefault();f({...b.dataset},b)});
 $('#ovl').addEventListener('click',e=>{if(e.target.id==='ovl')closeM()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&MS.length)closeM()});
-document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='chatf'){const q=$('#chatq').value;$('#chatq').value='';ask(q)}if(e.target.id==='fqf'){$('#fq').blur()}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='chatf'){const q=$('#chatq').value;$('#chatq').value='';ask(q)}if(e.target.id==='fqf'){$('#fq').blur()}if(e.target.id==='wtf')logWeight();});
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.remove()},true);
 let saveT;
 document.addEventListener('input',e=>{const t=e.target;
@@ -1053,6 +1105,7 @@ async function boot(){
   }catch(e){console.warn('Storage fallback',e)}
   if(!ok){if(NATIVE&&window.__FORMA_DATA&&typeof window.__FORMA_DATA==='object')S.items=window.__FORMA_DATA;else{try{S.items=JSON.parse(localStorage.getItem(LSK)||'{}')||{}}catch(e){S.items={}}}}
   if(get('active'))U.wtab='start';
+  if(P()&&!P().pushup){const p=P();p.pushup={base:35,step:10,start:today()};put('profile',p)}
   route();loadData();
   try{navigator.storage?.persist?.()}catch(e){}
   if(!window.claude&&'serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
